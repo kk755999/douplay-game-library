@@ -1,1 +1,179 @@
-PLACEHOLDER
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>自动播 · 抖玩库</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;
+            font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  #stage{position:fixed;inset:0}
+  #stage iframe{width:100%;height:100%;border:0;display:block;background:#000}
+  .hud{
+    position:fixed;left:0;right:0;top:0;z-index:9;padding:14px 18px;
+    display:flex;align-items:center;gap:14px;color:#fff;
+    background:linear-gradient(180deg,rgba(0,0,0,.72),rgba(0,0,0,0));
+    transition:opacity .35s;font-size:13px;
+  }
+  .hud.hide{opacity:0;pointer-events:none}
+  .dot{width:8px;height:8px;border-radius:50%;background:#fe2c55;box-shadow:0 0 10px #fe2c55;
+       animation:blink 1.4s infinite}
+  @keyframes blink{50%{opacity:.25}}
+  .now{font-weight:700;font-size:15px;max-width:44vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .meta{color:#c8cede}
+  .growth{flex:1}
+  .hud button{
+    border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.12);color:#fff;
+    padding:6px 12px;border-radius:9px;font-size:12.5px;cursor:pointer;font-family:inherit;
+    backdrop-filter:blur(6px);
+  }
+  .hud button:hover{background:rgba(255,255,255,.22)}
+  .bar{position:fixed;left:0;bottom:0;height:3px;background:linear-gradient(90deg,#25f4ee,#fe2c55);
+       z-index:9;transition:width .5s linear;width:0}
+  .tip{position:fixed;left:14px;bottom:14px;z-index:8;font-size:12px;color:#0a0a0f;
+       background:rgba(255,255,255,.9);padding:5px 11px;border-radius:999px;opacity:.85}
+  .cover-load{position:fixed;inset:0;display:grid;place-items:center;color:#8d95a8;
+              background:#05060a;z-index:7;font-size:14px;gap:10px;grid-auto-rows:min-content;text-align:center}
+  .cover-load span{display:block;width:34px;height:34px;border-radius:50%;
+                   border:2px solid rgba(255,255,255,.15);border-top-color:#25f4ee;
+                   animation:spin .8s linear infinite;margin:0 auto}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .click-tip{position:fixed;left:50%;bottom:56px;transform:translateX(-50%);z-index:8;
+             font-size:12.5px;color:#0a0a0f;background:rgba(255,255,255,.92);
+             padding:6px 14px;border-radius:999px;opacity:.9;pointer-events:none;
+             white-space:nowrap;transition:opacity .3s}
+  .click-tip.hide{opacity:0}
+</style>
+</head>
+<body>
+<div id="stage"><iframe id="f" allowfullscreen></iframe></div>
+<div class="cover-load" id="cover"><span></span><div id="coverTxt">加载游戏…</div></div>
+<div class="hud" id="hud">
+  <i class="dot"></i>
+  <div class="now" id="now">准备中</div>
+  <div class="meta" id="meta"></div>
+  <div class="growth"></div>
+  <button id="btnSkip">下一个</button>
+  <button id="btnPause">暂停轮换</button>
+  <button id="btnHud">隐藏面板</button>
+</div>
+<div class="bar" id="bar"></div>
+<div class="tip" id="tip">抖玩库 · 自动播</div>
+<div class="click-tip" id="clickTip">第三方游戏：点一下画面中央的 ▶ 开始，之后会自动轮换</div>
+
+<script src="js/games.js"></script>
+<script src="data/gd-games.js"></script>
+<script>
+(function(){
+  const q = new URLSearchParams(location.search);
+  const CLEAN = q.get('clean') === '1';
+  const INTERVAL = Math.max(1, Number(q.get('interval') || 5)) * 60; // 秒
+  const CAT = q.get('cat') || '全部';
+  const ONLY = (q.get('ids') || '').split(',').map(s => s.trim()).filter(Boolean);
+
+  const ref = encodeURIComponent(location.origin + location.pathname);
+  const RAW = q.get('raw') === '1'; // 直连模式：跳过 GD 广告层，加载更快
+  const pool = [];
+
+  (window.GAMES || []).forEach(g => pool.push({
+    title: g.title, cat: g.cat, src: g.file, kind: '自研'
+  }));
+  (window.GD_GAMES || []).forEach(([gid, title, cat]) => pool.push({
+    title, cat: cat || '休闲',
+    src: RAW
+      ? `https://html5.gamedistribution.com/rvvASMiM/${gid}/index.html`
+      : `https://html5.gamedistribution.com/${gid}/?gd_sdk_referrer_url=${ref}`,
+    kind: 'GD'
+  }));
+
+  let list = pool.filter(g =>
+    (CAT === '全部' || g.cat === CAT) &&
+    (!ONLY.length || ONLY.some(k => g.title.toLowerCase().includes(k.toLowerCase())))
+  );
+  if (!list.length) list = pool;
+
+  // 打乱，让每场直播的组合都不一样
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = (Math.random() * (i + 1)) | 0;
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+
+  const f = document.getElementById('f');
+  const now = document.getElementById('now');
+  const meta = document.getElementById('meta');
+  const bar = document.getElementById('bar');
+  const cover = document.getElementById('cover');
+  const coverTxt = document.getElementById('coverTxt');
+  const hud = document.getElementById('hud');
+
+  if (CLEAN) {
+    hud.style.display = 'none';
+    document.getElementById('tip').style.display = 'none';
+    document.getElementById('clickTip').style.display = 'none';
+  }
+
+  const clickTip = document.getElementById('clickTip');
+  let clickedOnce = false;
+  document.addEventListener('click', () => {
+    clickedOnce = true;
+    clickTip.classList.add('hide');
+  }, true);
+
+  let idx = -1, left = INTERVAL, paused = false, timer = null;
+
+  function play() {
+    idx = (idx + 1) % list.length;
+    const g = list[idx];
+    cover.style.display = 'grid';
+    coverTxt.textContent = '加载「' + g.title + '」…';
+    now.textContent = g.title;
+    meta.textContent = `第 ${idx + 1}/${list.length} 款 · ${g.kind} · ${g.cat}`;
+    left = INTERVAL;
+    tickUI();
+    clickTip.classList.toggle('hide', clickedOnce || g.kind === '自研' || CLEAN);
+    f.src = g.src;
+    clearTimeout(timer);
+    // 第三方游戏首帧可能较慢，给 8 秒容错
+    timer = setTimeout(() => { cover.style.display = 'none'; }, 8000);
+  }
+
+  f.addEventListener('load', () => {
+    clearTimeout(timer);
+    setTimeout(() => { cover.style.display = 'none'; }, 900);
+  });
+
+  function switchNext() { play(); }
+
+  function tickUI() {
+    bar.style.width = CLEAN ? '0%' : (100 - (left / INTERVAL) * 100).toFixed(1) + '%';
+  }
+
+  setInterval(() => {
+    if (paused) return;
+    left--;
+    tickUI();
+    if (left <= 0) switchNext();
+  }, 1000);
+
+  document.getElementById('btnSkip').onclick = switchNext;
+  document.getElementById('btnPause').onclick = (e) => {
+    paused = !paused;
+    e.target.textContent = paused ? '继续轮换' : '暂停轮换';
+  };
+  document.getElementById('btnHud').onclick = () => hud.classList.add('hide');
+  document.addEventListener('mousemove', () => hud.classList.remove('hide'));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') switchNext();
+    if (e.key === ' ') { paused = !paused; e.preventDefault(); }
+    if (e.key === 'h') hud.classList.toggle('hide');
+  });
+
+  document.getElementById('tip').textContent =
+    `抖玩库 · 自动播 · ${list.length} 款队列 · ${Math.round(INTERVAL / 60)} 分钟一换`;
+
+  play();
+})();
+</script>
+</body>
+</html>
