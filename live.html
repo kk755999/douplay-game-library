@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>直播模式 · 抖玩库</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#000;overflow:hidden}
+  iframe{width:100%;height:100%;border:0;display:block}
+  .tag{position:fixed;left:14px;bottom:14px;z-index:9;font-size:12px;color:#0a0a0f;
+       background:rgba(255,255,255,.9);padding:5px 11px;border-radius:999px;
+       font-family:-apple-system,"PingFang SC",sans-serif;opacity:.85}
+</style>
+</head>
+<body>
+  <iframe id="f" src=""></iframe>
+  <div class="tag" id="tag">抖玩库 · 直播模式</div>
+<script>
+(function(){
+  const q = new URLSearchParams(location.search);
+  const id = q.get('id');
+  const games = window.parent && window.parent.GAMES;
+  // 独立打开（无父级数据）时用内置映射兜底
+  const fallback = {
+    "2048":"games/2048.html", "snake":"games/snake.html", "breakout":"games/breakout.html",
+    "memory":"games/memory.html", "minesweeper":"games/minesweeper.html", "gomoku":"games/gomoku.html"
+  };
+  const src = (games && games.find(g => g.id === id)?.file) || fallback[id] || "games/snake.html";
+  document.getElementById('f').src = src;
+  document.getElementById('tag').textContent = '抖玩库 · 直播模式 · ' + (id || 'snake');
+  if (q.get('clean') === '1') document.getElementById('tag').style.display = 'none';
+})();
+</script>
+</body>
+</html>
