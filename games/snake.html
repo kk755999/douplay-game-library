@@ -34,7 +34,7 @@
   <div class="bar">
     <div class="pill"><b id="score">0</b><span>得分</span></div>
     <div class="pill"><b id="best">0</b><span>最高</span></div>
-    <button id="auto">自动重开：开</button>
+    <button id="auto">自动挂机：开</button>
     <button id="reset">重开</button>
   </div>
   <div class="wrap">
@@ -85,8 +85,30 @@
     scoreEl.textContent = score;
     if (score > best){ best = score; bestEl.textContent = best; localStorage.setItem('dp_snake_best', best); }
   }
+  // 挂机自动驾驶：朝果实走，且优先选周围空间大的方向
+  function autoDrive(){
+    const head = snake[0];
+    const dirs = [{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}]
+      .filter(d => !(d.x === -dir.x && d.y === -dir.y));
+    let bestDir = null, bestScore = -1e9;
+    for (const d of dirs){
+      const nx = head.x + d.x, ny = head.y + d.y;
+      if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
+      if (snake.some((s, i) => i < snake.length - 1 && s.x === nx && s.y === ny)) continue;
+      let space = 0;
+      for (const dd of [{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}]){
+        const ax = nx + dd.x, ay = ny + dd.y;
+        if (ax >= 0 && ay >= 0 && ax < COLS && ay < ROWS && !snake.some(s => s.x === ax && s.y === ay)) space++;
+      }
+      const dist = Math.abs(nx - food.x) + Math.abs(ny - food.y);
+      const sc = space * 4 - dist + Math.random() * 0.6;
+      if (sc > bestScore){ bestScore = sc; bestDir = d; }
+    }
+    if (bestDir) nextDir = bestDir;
+  }
   function step(){
     if (!alive) return;
+    if (auto) autoDrive();
     dir = nextDir;
     const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
     if (head.x < 0 || head.y < 0 || head.x >= COLS || head.y >= ROWS ||
@@ -163,7 +185,7 @@
   document.getElementById('again').onclick = () => { clearTimeout(timer); reset(); };
   autoBtn.onclick = () => {
     auto = !auto;
-    autoBtn.textContent = '自动重开：' + (auto ? '开' : '关');
+    autoBtn.textContent = '自动挂机：' + (auto ? '开' : '关');
     autoBtn.classList.toggle('off', !auto);
   };
 
