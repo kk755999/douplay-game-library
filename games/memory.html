@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>记忆翻牌 · 抖玩库</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+       background:radial-gradient(110% 80% at 50% 0%,#331526,#08080f 62%);color:#f6eef2;
+       font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:16px;user-select:none}
+  .bar{display:flex;align-items:center;gap:10px;font-size:13px;color:#b09aa6}
+  .pill{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:6px 13px;text-align:center;min-width:72px}
+  .pill b{display:block;font-size:19px;color:#ff8fb1}
+  .pill span{font-size:11px;color:#9a8490}
+  button{font-family:inherit;cursor:pointer;border:1px solid rgba(255,143,177,.3);background:rgba(255,143,177,.12);
+         color:#ffd3e2;padding:7px 14px;border-radius:10px;font-size:13px}
+  button:hover{background:rgba(255,143,177,.22)}
+  .board{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:min(86vw,380px);aspect-ratio:1}
+  .card{position:relative;perspective:700px;cursor:pointer}
+  .inner{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .38s cubic-bezier(.3,.8,.3,1);border-radius:13px}
+  .card.flip .inner,.card.done .inner{transform:rotateY(180deg)}
+  .face{position:absolute;inset:0;display:grid;place-items:center;border-radius:13px;backface-visibility:hidden;
+        font-size:clamp(24px,7vw,32px)}
+  .back{background:linear-gradient(150deg,#3b1c2c,#241220);border:1px solid rgba(255,143,177,.28);
+        color:rgba(255,143,177,.55);font-size:20px}
+  .front{background:linear-gradient(150deg,#fff4f8,#ffe3ee);transform:rotateY(180deg);border:1px solid rgba(255,255,255,.6)}
+  .card.done .front{box-shadow:inset 0 0 0 3px #ff8fb1}
+  .card.done{pointer-events:none}
+  .win{position:fixed;inset:0;display:none;place-items:center;grid-auto-rows:min-content;gap:12px;text-align:center;
+       background:rgba(6,6,12,.85);backdrop-filter:blur(4px);font-size:20px;font-weight:800;z-index:9}
+  .win.show{display:grid}
+  .win small{font-weight:400;font-size:13px;color:#c3aeb8}
+  .tip{font-size:12px;color:#8a7480;text-align:center;max-width:340px;line-height:1.8}
+</style>
+</head>
+<body>
+  <div class="bar">
+    <div class="pill"><b id="moves">0</b><span>步数</span></div>
+    <div class="pill"><b id="pairs">0/8</b><span>已配对</span></div>
+    <div class="pill"><b id="time">0s</b><span>用时</span></div>
+    <button id="reset">重开</button>
+  </div>
+  <div class="board" id="board"></div>
+  <p class="tip">点击翻牌，两张相同即配对成功。步数越少、用时越短越厉害。</p>
+  <div class="win" id="win">
+    <div>🎉 全部配对完成</div>
+    <small id="winSub"></small>
+    <button id="again">再来一局</button>
+  </div>
+
+<script>
+(function(){
+  const ICONS = ['🍎','🍇','🍋','🍉','🍓','🍒','🥝','🍑'];
+  const board = document.getElementById('board');
+  const movesEl = document.getElementById('moves');
+  const pairsEl = document.getElementById('pairs');
+  const timeEl = document.getElementById('time');
+  const win = document.getElementById('win');
+  const winSub = document.getElementById('winSub');
+
+  let deck, first, lock, moves, pairs, t0, tick;
+
+  function shuffle(a){
+    for (let i = a.length-1; i > 0; i--){ const j = (Math.random()*(i+1))|0; [a[i],a[j]] = [a[j],a[i]]; }
+    return a;
+  }
+  function reset(){
+    clearInterval(tick);
+    win.classList.remove('show');
+    first = null; lock = false; moves = 0; pairs = 0;
+    movesEl.textContent = 0; pairsEl.textContent = '0/8';
+    deck = shuffle([...ICONS, ...ICONS].map((v, i) => ({ v, id: i })));
+    board.innerHTML = deck.map((d, i) => `
+      <div class="card" data-i="${i}">
+        <div class="inner">
+          <div class="face back">?</div>
+          <div class="face front">${d.v}</div>
+        </div>
+      </div>`).join('');
+    t0 = Date.now(); timeEl.textContent = '0s';
+    tick = setInterval(() => { timeEl.textContent = ((Date.now()-t0)/1000|0) + 's'; }, 500);
+  }
+
+  board.addEventListener('click', e => {
+    const card = e.target.closest('.card');
+    if (!card || lock || card.classList.contains('flip') || card.classList.contains('done')) return;
+    card.classList.add('flip');
+    if (!first){ first = card; return; }
+    moves++; movesEl.textContent = moves;
+    const a = deck[+first.dataset.i].v, b = deck[+card.dataset.i].v;
+    if (a === b){
+      first.classList.add('done'); card.classList.add('done');
+      first = null; pairs++;
+      pairsEl.textContent = pairs + '/8';
+      if (pairs === 8){
+        clearInterval(tick);
+        const sec = ((Date.now()-t0)/1000).toFixed(1);
+        setTimeout(() => {
+          winSub.textContent = `用了 ${moves} 步 · ${sec} 秒`;
+          win.classList.add('show');
+        }, 420);
+      }
+    } else {
+      lock = true;
+      const f = first; first = null;
+      setTimeout(() => { f.classList.remove('flip'); card.classList.remove('flip'); lock = false; }, 700);
+    }
+  });
+
+  document.getElementById('reset').onclick = reset;
+  document.getElementById('again').onclick = reset;
+  reset();
+})();
+</script>
+</body>
+</html>

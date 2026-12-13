@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>扫雷 · 抖玩库</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+       background:radial-gradient(110% 80% at 50% 0%,#131c44,#07080f 62%);color:#eef2fb;
+       font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:16px;user-select:none}
+  .bar{display:flex;align-items:center;gap:10px;font-size:13px;color:#94a0bd}
+  .pill{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:6px 13px;text-align:center;min-width:78px}
+  .pill b{display:block;font-size:19px;color:#7d8dff}
+  .pill span{font-size:11px;color:#7e88a6}
+  button{font-family:inherit;cursor:pointer;border:1px solid rgba(91,108,255,.35);background:rgba(91,108,255,.15);
+         color:#c8cfff;padding:7px 14px;border-radius:10px;font-size:13px}
+  button:hover{background:rgba(91,108,255,.25)}
+  .board{display:grid;gap:4px;background:rgba(255,255,255,.05);padding:8px;border-radius:14px;
+         border:1px solid rgba(255,255,255,.08);box-shadow:0 18px 60px rgba(0,0,0,.6)}
+  .cell{width:clamp(26px,7.4vw,38px);height:clamp(26px,7.4vw,38px);border-radius:7px;display:grid;place-items:center;
+        font-size:clamp(12px,3.4vw,16px);font-weight:800;cursor:pointer;
+        background:linear-gradient(160deg,#2a3466,#1b2244);border:1px solid rgba(255,255,255,.1);transition:.12s}
+  .cell:hover{filter:brightness(1.28)}
+  .cell.open{background:#101528;border-color:rgba(255,255,255,.05);cursor:default}
+  .cell.flag{background:linear-gradient(160deg,#5b2233,#3a1622);color:#ff8fa0}
+  .cell.boom{background:#8b1330}
+  .n1{color:#7dd3fc}.n2{color:#86efac}.n3{color:#fca5a5}.n4{color:#c4b5fd}
+  .n5{color:#fdba74}.n6{color:#67e8f9}.n7{color:#f0abfc}.n8{color:#e2e8f0}
+  .res{position:fixed;inset:0;display:none;place-items:center;grid-auto-rows:min-content;gap:12px;text-align:center;
+       background:rgba(5,6,12,.86);backdrop-filter:blur(4px);font-size:20px;font-weight:800;z-index:9}
+  .res.show{display:grid}
+  .res small{font-weight:400;font-size:13px;color:#a8b1c8}
+  .tip{font-size:12px;color:#6f7a96;text-align:center;max-width:360px;line-height:1.8}
+</style>
+</head>
+<body>
+  <div class="bar">
+    <div class="pill"><b id="mineLeft">10</b><span>剩余雷数</span></div>
+    <div class="pill"><b id="time">0s</b><span>用时</span></div>
+    <button id="flagMode">标旗模式：关</button>
+    <button id="reset">重开</button>
+  </div>
+  <div class="board" id="board"></div>
+  <p class="tip">左键翻开 · 右键插旗（手机先开「标旗模式」再点）· 数字是该格周围 8 格的雷数</p>
+  <div class="res" id="res">
+    <div id="resTxt">通关</div>
+    <small id="resSub"></small>
+    <button id="again">再来一局</button>
+  </div>
+
+<script>
+(function(){
+  const N = 9, MINES = 10;
+  const board = document.getElementById('board');
+  const mineLeft = document.getElementById('mineLeft');
+  const timeEl = document.getElementById('time');
+  const res = document.getElementById('res');
+  const resTxt = document.getElementById('resTxt');
+  const resSub = document.getElementById('resSub');
+  const flagBtn = document.getElementById('flagMode');
+
+  let cells, started, over, flags, opened, t0, tick, flagMode = false;
+
+  function neighbors(r,c){
+    const out = [];
+    for (let dr=-1; dr<=1; dr++) for (let dc=-1; dc<=1; dc++){
+      if (!dr && !dc) continue;
+      const nr = r+dr, nc = c+dc;
+      if (nr>=0 && nr<N && nc>=0 && nc<N) out.push(nr*N+nc);
+    }
+    return out;
+  }
+  function reset(){
+    clearInterval(tick);
+    res.classList.remove('show');
+    cells = Array.from({length:N*N}, (_, i) => ({ i, r:(i/N)|0, c:i%N, mine:false, open:false, flag:false, n:0 }));
+    started = false; over = false; flags = 0; opened = 0;
+    mineLeft.textContent = MINES; timeEl.textContent = '0s';
+    board.style.gridTemplateColumns = `repeat(${N},auto)`;
+    board.innerHTML = cells.map(c => `<div class="cell" data-i="${c.i}"></div>`).join('');
+    t0 = 0;
+  }
+  function plant(safeIdx){
+    const banned = new Set([safeIdx, ...neighbors((safeIdx/N)|0, safeIdx%N)]);
+    let placed = 0;
+    while (placed < MINES){
+      const k = (Math.random()*N*N)|0;
+      if (banned.has(k) || cells[k].mine) continue;
+      cells[k].mine = true; placed++;
+    }
+    cells.forEach(c => { if (!c.mine) c.n = neighbors(c.r,c.c).filter(k => cells[k].mine).length; });
+  }
+  function paint(c){
+    const el = board.children[c.i];
+    el.className = 'cell' + (c.open ? ' open' : c.flag ? ' flag' : '');
+    if (c.open){
+      el.textContent = c.mine ? '💣' : (c.n || '');
+      if (c.n) el.classList.add('n' + c.n);
+      if (c.mine) el.classList.add('boom');
+    } else {
+      el.textContent = c.flag ? '🚩' : '';
+    }
+  }
+  function flood(c){
+    if (c.open || c.flag) return;
+    c.open = true; opened++; paint(c);
+    if (!c.mine && c.n === 0) neighbors(c.r,c.c).forEach(k => flood(cells[k]));
+  }
+  function finish(win){
+    over = true;
+    clearInterval(tick);
+    cells.forEach(c => { if (win && c.mine && !c.flag){ c.flag = true; flags++; paint(c); } });
+    if (!win) cells.forEach(c => { if (c.mine){ c.open = true; paint(c); } });
+    resTxt.textContent = win ? '🎉 扫雷成功' : '💥 踩到雷了';
+    resSub.textContent = win ? `用时 ${((Date.now()-t0)/1000|0)} 秒` : '点「再来一局」重开';
+    setTimeout(() => res.classList.add('show'), 380);
+  }
+  function open(i){
+    const c = cells[i];
+    if (over || c.open || c.flag) return;
+    if (!started){
+      started = true; t0 = Date.now();
+      plant(i);
+      tick = setInterval(() => timeEl.textContent = ((Date.now()-t0)/1000|0) + 's', 500);
+    }
+    if (c.mine){ c.open = true; paint(c); return finish(false); }
+    flood(c);
+    if (opened === N*N - MINES) finish(true);
+  }
+  function toggleFlag(i){
+    const c = cells[i];
+    if (over || c.open) return;
+    c.flag = !c.flag;
+    flags += c.flag ? 1 : -1;
+    mineLeft.textContent = Math.max(0, MINES - flags);
+    paint(c);
+  }
+
+  board.addEventListener('click', e => {
+    const el = e.target.closest('.cell');
+    if (!el) return;
+    const i = +el.dataset.i;
+    if (flagMode) toggleFlag(i); else open(i);
+  });
+  board.addEventListener('contextmenu', e => {
+    const el = e.target.closest('.cell');
+    if (!el) return;
+    e.preventDefault();
+    toggleFlag(+el.dataset.i);
+  });
+
+  flagBtn.onclick = () => {
+    flagMode = !flagMode;
+    flagBtn.textContent = '标旗模式：' + (flagMode ? '开' : '关');
+    flagBtn.style.background = flagMode ? 'rgba(254,44,85,.2)' : '';
+  };
+  document.getElementById('reset').onclick = reset;
+  document.getElementById('again').onclick = reset;
+  reset();
+})();
+</script>
+</body>
+</html>
