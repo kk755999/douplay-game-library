@@ -15,19 +15,29 @@
 <body>
   <iframe id="f" src=""></iframe>
   <div class="tag" id="tag">抖玩库 · 直播模式</div>
+<script src="js/games.js"></script>
+<script src="data/gd-games.js"></script>
 <script>
 (function(){
   const q = new URLSearchParams(location.search);
-  const id = q.get('id');
-  const games = window.parent && window.parent.GAMES;
-  // 独立打开（无父级数据）时用内置映射兜底
-  const fallback = {
-    "2048":"games/2048.html", "snake":"games/snake.html", "breakout":"games/breakout.html",
-    "memory":"games/memory.html", "minesweeper":"games/minesweeper.html", "gomoku":"games/gomoku.html"
-  };
-  const src = (games && games.find(g => g.id === id)?.file) || fallback[id] || "games/snake.html";
+  const id = q.get('id') || '';
+  const gid = q.get('gid') || (id.startsWith('gd:') ? id.slice(3) : '');
+  let src, label;
+
+  if (gid) {
+    const ref = encodeURIComponent(location.origin + '/index.html');
+    src = q.get('raw') === '1'
+      ? `https://html5.gamedistribution.com/rvvASMiM/${gid}/index.html`
+      : `https://html5.gamedistribution.com/${gid}/?gd_sdk_referrer_url=${ref}`;
+    label = (window.GD_GAMES || []).filter(r => r[0] === gid).map(r => r[1])[0] || '第三方游戏';
+  } else {
+    const g = (window.GAMES || []).filter(x => x.id === id)[0] || (window.GAMES || [])[0];
+    src = g ? g.file : 'games/snake.html';
+    label = g ? g.title : '贪吃蛇';
+  }
+
   document.getElementById('f').src = src;
-  document.getElementById('tag').textContent = '抖玩库 · 直播模式 · ' + (id || 'snake');
+  document.getElementById('tag').textContent = '抖玩库 · 直播模式 · ' + label;
   if (q.get('clean') === '1') document.getElementById('tag').style.display = 'none';
 })();
 </script>
