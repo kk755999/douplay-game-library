@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>抖玩库 · 抖音直播游戏库</title>
+<meta name="description" content="为直播而生的网页游戏库：即点即玩，无需下载，支持 OBS 浏览器源直接开播。">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="logo" href="#top">
+      <span class="logo-mark">🎮</span>
+      <span class="logo-text">抖玩库<em>DouPlay</em></span>
+    </a>
+    <nav class="nav">
+      <a href="#all" class="nav-link active" data-jump="all">全部游戏</a>
+      <a href="#all" class="nav-link" data-jump="休闲">休闲</a>
+      <a href="#all" class="nav-link" data-jump="益智">益智</a>
+      <a href="#all" class="nav-link" data-jump="街机">街机</a>
+      <a href="#all" class="nav-link" data-jump="对战">对战</a>
+    </nav>
+    <button class="live-btn" id="liveBtn">直播模式</button>
+  </div>
+</header>
+
+<section class="hero" id="top">
+  <div class="hero-glow hero-glow-a"></div>
+  <div class="hero-glow hero-glow-b"></div>
+  <div class="wrap hero-inner">
+    <div class="hero-badge">无需下载 · 打开即玩 · 支持无人直播</div>
+    <h1>给直播间准备的<span class="grad">游戏库</span></h1>
+    <p class="hero-sub">6 款即点即玩的小游戏，一个人也能撑起一场不冷场的直播。<br>点开就玩，关掉就走，不用装任何东西。</p>
+    <div class="search-box">
+      <span class="search-ico">🔍</span>
+      <input id="searchInput" type="search" placeholder="搜游戏，比如：2048、贪吃蛇、扫雷" autocomplete="off">
+    </div>
+    <div class="hot-tags" id="hotTags"></div>
+    <div class="hero-stats">
+      <div><b id="statCount">6</b><span>款在库游戏</span></div>
+      <div><b>0</b><span>秒安装</span></div>
+      <div><b>4</b><span>个分类</span></div>
+    </div>
+  </div>
+</section>
+
+<main class="wrap" id="all">
+  <div class="filter-bar">
+    <div class="chips" id="catChips"></div>
+    <div class="sort-wrap">
+      <select id="sortSel">
+        <option value="hot">按热度</option>
+        <option value="new">按上新</option>
+        <option value="az">按名称</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="empty" id="empty" hidden>
+    <div class="empty-ico">🕹️</div>
+    <p>没找到这个游戏，换个词试试</p>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <div class="foot-brand">
+      <span class="logo-mark">🎮</span>
+      <span>抖玩库 DouPlay</span>
+    </div>
+    <p class="foot-note">
+      本站全部游戏为原生网页实现，可直接部署到 GitHub Pages。<br>
+      直播用建议：OBS → 新建「浏览器」源 → 填入直播页地址，即可把游戏画面推上直播间。
+    </p>
+    <p class="foot-copy">© <span id="year"></span> DouPlay · 仅作技术演示，游戏画面与名称不含任何平台官方素材</p>
+  </div>
+</footer>
+
+<!-- 游戏弹层 -->
+<div class="modal" id="modal" hidden>
+  <div class="modal-mask" data-close></div>
+  <div class="modal-card" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div class="modal-title-wrap">
+        <span class="modal-ico" id="mIco">🎮</span>
+        <div>
+          <h3 id="mTitle">游戏</h3>
+          <p id="mTagline"></p>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <span class="m-tags" id="mTags"></span>
+        <button class="btn ghost" id="btnLive">单独开播</button>
+        <button class="btn ghost" id="btnRestart">重开一局</button>
+        <button class="btn icon" data-close aria-label="关闭">✕</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="stage">
+        <iframe id="mFrame" title="游戏画面" allowfullscreen></iframe>
+      </div>
+      <aside class="modal-side">
+        <h4>玩法</h4>
+        <ul id="mHowto"></ul>
+        <h4>适播场景</h4>
+        <p id="mScene" class="m-scene"></p>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<script src="js/games.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
